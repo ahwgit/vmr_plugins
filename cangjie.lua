@@ -18,7 +18,7 @@ local C = dofile(__vmr_plugin_dir .. "/_vmr_common.lua")
 -- global variables
 sdk_name = "cangjie"
 plugin_name = "cangjie"
-plugin_version = "0.1"
+plugin_version = "0.2"
 homepage = "https://cangjie-lang.cn/"
 
 -- installer config
@@ -60,46 +60,62 @@ local TARGETS = {
 -- Exact asset name for a target: `cangjie-sdk-<os>-<arch>-<version><ext>`.
 -- Exact matching keeps `-android`, `-ohos`, `-sanitizer` and `stdx`/`frontend`
 -- assets from being picked up.
+--
+-- Pagination: GitCode API caps limit at 20 per page. The nightly_build repo
+-- has 30+ releases, so we must loop through pages until an empty array is
+-- returned. Safety limit of 10 pages (200 releases) prevents infinite loops.
+local MAX_PAGES = 10
+
 function crawl()
     local vl = vmrNewVersionList()
-    local resp = vmrGetResponse(API, 300, {})
-    local root = vmrInitGJson(resp)
 
-    vmrSliceEach(root, "", function(_, release)
-        local tag = vmrGetString(release, "tag_name")
-        if tag == "" then
-            return
-        end
+    for page = 1, MAX_PAGES do
+        local url = API .. "?page=" .. page
+        local resp = vmrGetResponse(url, 300, {})
+        local root = vmrInitGJson(resp)
 
-        vmrSliceEach(release, "assets", function(_, asset)
-            local name = vmrGetString(asset, "name")
-            if name == "" then
-                return
-            end
-            local url = vmrGetString(asset, "browser_download_url")
-            if url == "" then
+        local found = false
+        vmrSliceEach(root, "", function(_, release)
+            found = true
+            local tag = vmrGetString(release, "tag_name")
+            if tag == "" then
                 return
             end
 
-            for _, t in ipairs(TARGETS) do
-                local expected = "cangjie-sdk-" .. t[3] .. "-" .. t[4] .. "-" .. tag .. t[5]
-                if name == expected then
-                    vmrAddItem(vl, tag, {
-                        url = url,
-                        arch = t[2],
-                        os = t[1],
-                        installer = vmrInstallerUnarchiver,
-                        extra = "",
-                        sum = "",
-                        sum_type = "",
-                        size = 0,
-                        lts = "",
-                    })
+            vmrSliceEach(release, "assets", function(_, asset)
+                local name = vmrGetString(asset, "name")
+                if name == "" then
                     return
                 end
-            end
+                local url2 = vmrGetString(asset, "browser_download_url")
+                if url2 == "" then
+                    return
+                end
+
+                for _, t in ipairs(TARGETS) do
+                    local expected = "cangjie-sdk-" .. t[3] .. "-" .. t[4] .. "-" .. tag .. t[5]
+                    if name == expected then
+                        vmrAddItem(vl, tag, {
+                            url = url2,
+                            arch = t[2],
+                            os = t[1],
+                            installer = vmrInstallerUnarchiver,
+                            extra = "",
+                            sum = "",
+                            sum_type = "",
+                            size = 0,
+                            lts = "",
+                        })
+                        return
+                    end
+                end
+            end)
         end)
-    end)
+
+        if not found then
+            break
+        end
+    end
 
     return vl
 end

@@ -85,9 +85,23 @@ local EXCLUDE = { "android", "ios", "ohos", "sanitizer", "stdx", "frontend", "vs
 
 -- Resolve the current hashed `version.<hash>.js` bundle URL from a download page.
 -- The hash changes on every site rebuild, so it is discovered, never hardcoded.
+-- vmrGetResponse may return a string userdata (StringUD) on some vmr builds;
+-- coerce with tostring() before any string.* call, and pcall to contain errors.
+local function safe_get(url)
+    local ok, resp = pcall(vmrGetResponse, url, 300, {})
+    if not ok or resp == nil then
+        return ""
+    end
+    resp = tostring(resp)
+    if resp == "" then
+        return ""
+    end
+    return resp
+end
+
 local function resolve_version_js()
-    local page = vmrGetResponse("https://cangjie-lang.cn/download/1.2.1", 300, {})
-    if page == nil or page == "" then
+    local page = safe_get("https://cangjie-lang.cn/download/1.2.1")
+    if page == "" then
         return ""
     end
     local js = string.match(page, "organization/download/(version%.[0-9a-f]+%.js)")
@@ -157,8 +171,8 @@ function crawl_stable()
     -- Live discovery of regular-named STS/LTS builds (auto-follows new releases).
     local js_url = resolve_version_js()
     if js_url ~= "" then
-        local resp = vmrGetResponse(js_url, 300, {})
-        if resp ~= nil and resp ~= "" then
+        local resp = safe_get(js_url)
+        if resp ~= "" then
             for name, okey in string.gmatch(resp, "fileName=([^&]+)&objectKey=([0-9a-fA-F]+)") do
                 if add_stable(vl, name, okey, seen, nil) then
                     count = count + 1
@@ -205,7 +219,7 @@ function crawl_nightly()
 
     for page = 1, MAX_PAGES do
         local url = API .. "?page=" .. page
-        local resp = vmrGetResponse(url, 300, {})
+        local resp = safe_get(url)
         local root = vmrInitGJson(resp)
 
         local found = false

@@ -113,7 +113,20 @@ end
 
 -- Add one stable asset. `forced_ver` (legacy path) overrides filename parsing.
 local function add_stable(vl, name, okey, seen, forced_ver)
-    if seen[name] then
+    local ver = forced_ver and forced_ver.ver
+    if not ver then
+        ver = string.match(name, "cangjie%-sdk%-%w+%-%w+%-(%d[%d%.]*)")
+        if ver then
+            ver = string.gsub(ver, "%.$", "")
+        end
+    end
+    if not ver or ver == "" then
+        return false
+    end
+    -- dedupe on version+name: the same asset file name recurs across versions,
+    -- so keying by name alone would wrongly drop every later version.
+    local dedup = ver .. "|" .. name
+    if seen[dedup] then
         return false
     end
     local os_name, arch
@@ -138,17 +151,7 @@ local function add_stable(vl, name, okey, seen, forced_ver)
     if not os_name then
         return false
     end
-    local ver = forced_ver and forced_ver.ver
-    if not ver then
-        ver = string.match(name, "cangjie%-sdk%-%w+%-%w+%-(%d[%d%.]*)")
-        if ver then
-            ver = string.gsub(ver, "%.$", "")
-        end
-    end
-    if not ver or ver == "" then
-        return false
-    end
-    seen[name] = true
+    seen[dedup] = true
     vmrAddItem(vl, ver, {
         url = DOWN_BASE .. "&fileName=" .. name .. "&objectKey=" .. okey,
         arch = arch,

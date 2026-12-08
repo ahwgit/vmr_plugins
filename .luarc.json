@@ -8,6 +8,8 @@
     "vmrInstallerDpkg",
     "vmrInstallerRpm",
     "vmrGetResponse",
+    "vmrGetResponseEx",
+    "vmrPrint",
     "vmrGetProxy",
     "vmrUnarchive",
     "vmrInitSelection",

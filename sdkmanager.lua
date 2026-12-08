@@ -50,8 +50,7 @@ end
 function crawl()
     local vl = vmrNewVersionList()
 
-    -- A browser User-Agent makes developer.android.com redirect into an OAuth flow; the page is
-    -- served directly for a plain client (this matches the upstream Go crawler's default UA).
+    -- Uses the default desktop browser UA.
     local resp = vmrGetResponse(DOWNLOAD_URL, 600, {})
 
     -- The command-line tools table is the second `table.download` on the page.

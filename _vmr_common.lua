@@ -46,6 +46,32 @@ function C.lookup(value, pairs)
     return ""
 end
 
+-- HTTP GET with status: (body, status).
+--
+-- Prefers vmrGetResponseEx: body is a plain Lua string and status is the HTTP code
+-- (0 on transport error). On older hosts it falls back to vmrGetResponse, where the
+-- body is a StringUD userdata (pass it to vmrInitGJson/vmrInitSelection) and status
+-- is unknown (0).
+function C.fetch(url, timeout, headers)
+    if vmrGetResponseEx then
+        return vmrGetResponseEx(url, timeout, headers)
+    end
+    return vmrGetResponse(url, timeout, headers), 0
+end
+
+-- Debug logging to stderr. Single plugin-facing entry point; vmrPrint is the
+-- host primitive. Older hosts fall back to string.format + io.stderr.
+function C.log(fmt, ...)
+    if vmrPrint then
+        return vmrPrint(fmt, ...)
+    end
+    local ok, msg = pcall(string.format, fmt, ...)
+    if not ok then
+        msg = fmt
+    end
+    io.stderr:write(tostring(msg) .. "\n")
+end
+
 -- Builds an installer config from a compact table:
 --   flag_files = { linux = {"bin"}, ... }
 --   binary_dirs = { linux = { {"bin"}, {"lib"} }, ... }
